@@ -1,0 +1,57 @@
+<div class="row">
+    <div class="col-md-10 mx-auto">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">Authentication Debug Information</h4>
+                <span class="badge bg-light text-dark">Technical Information</span>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-info">
+                    <p class="mb-0">This page displays detailed session and authentication information for troubleshooting purposes.</p>
+                </div>
+                
+                <h5>Session Information</h5>
+                <pre class="bg-light p-3 border rounded"><code>{{sessionInfo}}</code></pre>
+                
+                <h5>Authentication Actions</h5>
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    <a href="/auth/signin" class="btn btn-primary">Sign In</a>
+                    <a href="/auth/signin?force=consent" class="btn btn-info">Sign In with Forced Consent</a>
+                    <a href="/auth/signout" class="btn btn-danger">Sign Out</a>
+                    <a href="/" class="btn btn-secondary">Home Page</a>
+                </div>
+                
+                <div class="accordion" id="accordionDebug">
+                    <div class="accordion-item">
+                        <h2 class="accordion-header" id="headingRaw">
+                            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapseRaw" aria-expanded="false" aria-controls="collapseRaw">
+                                Raw Session Data
+                            </button>
+                        </h2>
+                        <div id="collapseRaw" class="accordion-collapse collapse" aria-labelledby="headingRaw" data-bs-parent="#accordionDebug">
+                            <div class="accordion-body">
+                                <pre class="bg-light p-3 border rounded"><code>{{rawSession}}</code></pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="mb-0">Troubleshooting Steps</h5>
+            </div>
+            <div class="card-body">
+                <ol class="mb-0">
+                    <li>Verify your session is active (check session ID and cookie values)</li>
+                    <li>Confirm authentication status (isAuthenticated should be true)</li>
+                    <li>Check token expiry time (tokens normally valid for 1 hour)</li>
+                    <li>If not authenticated, try the "Sign In" button</li>
+                    <li>If authentication fails repeatedly, try "Sign In with Forced Consent"</li>
+                    <li>Clear browser cookies if issues persist</li>
+                </ol>
+            </div>
+        </div>
+    </div>
+</div>

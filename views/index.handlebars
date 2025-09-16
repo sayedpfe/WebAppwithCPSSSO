@@ -1,0 +1,41 @@
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card">
+            <div class="card-body text-center">
+                <h1 class="card-title">Welcome to Azure Entra ID Web App</h1>
+                {{#if user}}
+                    <p class="card-text">Hello, <strong>{{user.name}}</strong>!</p>
+                    <p class="text-muted">You are successfully signed in with Azure Entra ID.</p>
+                    <div class="d-grid gap-2 d-md-block">
+                        <a href="/profile" class="btn btn-primary">View Profile</a>
+                        <a href="/auth/signout" class="btn btn-outline-secondary">Sign Out</a>
+                    </div>
+                {{else}}
+                    <p class="card-text">This is a sample web application demonstrating Azure Entra ID authentication.</p>
+                    <p class="text-muted">Please sign in to access protected features.</p>
+                    <a href="/auth/signin" class="btn btn-primary btn-lg">Sign In with Microsoft</a>
+                {{/if}}
+            </div>
+        </div>
+
+        {{#unless user}}
+        <div class="mt-4">
+            <h3>Features</h3>
+            <ul class="list-group">
+                <li class="list-group-item">
+                    <strong>Secure Authentication:</strong> Uses Azure Entra ID for enterprise-grade security
+                </li>
+                <li class="list-group-item">
+                    <strong>Single Sign-On:</strong> Seamless integration with Microsoft 365 accounts
+                </li>
+                <li class="list-group-item">
+                    <strong>Profile Access:</strong> View user information from Microsoft Graph
+                </li>
+                <li class="list-group-item">
+                    <strong>Azure Ready:</strong> Configured for deployment to Azure App Service
+                </li>
+            </ul>
+        </div>
+        {{/unless}}
+    </div>
+</div>

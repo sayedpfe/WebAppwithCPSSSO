@@ -1,0 +1,56 @@
+<div class="row">
+    <div class="col-md-8 mx-auto">
+        <div class="card">
+            <div class="card-header bg-danger text-white">
+                <h3 class="mb-0">Authentication Error</h3>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-warning">
+                    <h5>Error: {{error}}</h5>
+                    {{#if description}}
+                    <p class="mb-0">{{description}}</p>
+                    {{else}}
+                    <p class="mb-0">There was a problem completing the authentication process.</p>
+                    {{/if}}
+                </div>
+                
+                <h5>Technical Details</h5>
+                <div class="mb-4">
+                    <p><strong>Redirect URI:</strong> {{redirectUri}}</p>
+                    <p><strong>Time:</strong> {{currentTime}}</p>
+                </div>
+                
+                <h5>Troubleshooting Steps</h5>
+                <ol>
+                    <li>Verify that the redirect URI matches exactly what's configured in Azure Entra ID</li>
+                    <li>Check that your application permissions are properly configured</li>
+                    <li>Ensure you have admin consent for any required permissions</li>
+                    <li>Clear browser cookies and try again</li>
+                </ol>
+                
+                <div class="d-grid gap-2 mt-4">
+                    <a href="/auth/signin?force=consent" class="btn btn-primary">Try Again with Consent</a>
+                    <a href="/" class="btn btn-outline-secondary">Return Home</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">Azure Entra Configuration Verification</h5>
+            </div>
+            <div class="card-body">
+                <p>If you continue to experience issues, please verify your Azure Entra configuration:</p>
+                <ol>
+                    <li>Open the <a href="https://portal.azure.com/#blade/Microsoft_AAD_IAM/ActiveDirectoryMenuBlade/RegisteredApps" target="_blank">Azure Portal</a></li>
+                    <li>Navigate to your app registration</li>
+                    <li>Verify redirect URI configuration (must match exactly)</li>
+                    <li>Check API permissions and confirm admin consent is granted</li>
+                    <li>Verify client secret hasn't expired</li>
+                </ol>
+                
+                <a href="/auth/debug" class="btn btn-outline-info">View Debug Information</a>
+            </div>
+        </div>
+    </div>
+</div>

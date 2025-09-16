@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Copilot Studio Chat - {{title}}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        #webchat {
+            height: 500px;
+            width: 100%;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+        #chat-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        #status-message {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            display: none;
+        }
+        #status-message.error {
+            background-color: #ffe0e0;
+            border: 1px solid #ffc0c0;
+            color: #d32f2f;
+            display: block;
+        }
+        #status-message.info {
+            background-color: #e3f2fd;
+            border: 1px solid #bbdefb;
+            color: #1976d2;
+            display: block;
+        }
+        #status-message.success {
+            background-color: #e8f5e9;
+            border: 1px solid #c8e6c9;
+            color: #388e3c;
+            display: block;
+        }
+        .retry-button {
+            background-color: #1976d2;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .retry-button:hover {
+            background-color: #1565c0;
+        }
+        #user-info {
+            margin-bottom: 20px;
+            padding: 10px;
+            background-color: #f5f5f5;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="chat-container" class="container mt-4">
+        <h1>Copilot Studio Chat</h1>
+
+        <div id="user-info">
+            {{#if account}}
+            <p><strong>User:</strong> {{account.name}} ({{account.username}})</p>
+            {{else}}
+            <p><strong>User:</strong> Not authenticated</p>
+            {{/if}}
+        </div>
+        
+        <div id="status-message"></div>
+        
+        <div id="webchat"></div>
+    </div>
+
+    <script src="https://cdn.botframework.com/botframework-webchat/latest/webchat.js"></script>
+    <script>
+        // Create our own Observable implementation since WebChat doesn't expose it directly
+        class Observable {
+            constructor(subscribe) {
+                this.subscribe = function(observer) {
+                    // Store the observer
+                    this.observer = observer;
+                    
+                    // Call the subscription function with the observer
+                    const cleanupFn = subscribe(observer);
+                    
+                    // Return a function to unsubscribe
+                    return {
+                        unsubscribe: () => {
+                            this.observer = null;
+                            if (typeof cleanupFn === 'function') {
+                                cleanupFn();
+                            }
+                        }
+                    };
+                }.bind(this);
+            }
+        }
+        
+        // Use WebChat global for BotFramework
+        const BotFramework = window.WebChat;
+        
+        // Custom error tracking
+        let connectionAttempts = 0;
+        const maxConnectionAttempts = 3;
+        let directLineToken = null;
+        let conversationId = null;
+
+        // Status message functions
+        function showStatus(message, type) {
+            const statusElement = document.getElementById('status-message');
+            statusElement.textContent = message;
+            statusElement.className = type;
+            
+            // Add retry button for errors
+            if (type === 'error') {
+                const button = document.createElement('button');
+                button.textContent = 'Retry Connection';
+                button.className = 'retry-button';
+                button.addEventListener('click', () => {
+                    statusElement.textContent = 'Retrying connection...';
+                    statusElement.className = 'info';
+                    initializeChat(true);
+                });
+                statusElement.appendChild(button);
+            }
+        }
+
+        // Initialize the Web Chat
+        async function initializeChat(isRetry = false) {
+            try {
+                if (isRetry) {
+                    connectionAttempts = 0;
+                    showStatus('Reconnecting to bot...', 'info');
+                    
+                    // Remove existing webchat if present
+                    const webchatElement = document.getElementById('webchat');
+                    while (webchatElement.firstChild) {
+                        webchatElement.removeChild(webchatElement.firstChild);
+                    }
+                }
+                
+                connectionAttempts++;
+                console.log(`Connection attempt ${connectionAttempts} of ${maxConnectionAttempts}`);
+                
+                // First, get a Direct Line token from our backend
+                const response = await fetch('/api/copilot/directline-token');
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`Failed to get Direct Line token: ${response.status} ${errorText}`);
+                }
+                
+                const data = await response.json();
+                directLineToken = data.token;
+                conversationId = data.conversationId; // Might be undefined if using token-only method
+                console.log(`Token received (method: ${data.method}), connecting to bot...`);
+                
+                if (data.method === 'direct_conversation') {
+                    showStatus('Connected with direct conversation method', 'success');
+                } else {
+                    showStatus('Connected with token-only method', 'success');
+                }
+                
+                // Replace custom Direct Line hack with official adapter
+                const directLine = BotFramework.createDirectLine({ token: directLineToken });
+
+                // Activity middleware for sign-in card SSO token exchange
+                const ssoMiddleware = () => next => cardActivity => {
+                    try {
+                        if (cardActivity.attachments && cardActivity.attachments.some(att => 
+                            att.contentType === 'application/vnd.microsoft.card.signin' ||
+                            att.contentType === 'application/vnd.microsoft.card.oauth')) {
+                            if (!cardActivity._handledSignIn) {
+                                cardActivity._handledSignIn = true;
+                                console.log('🔐 (middleware) Sign-in / OAuth card detected');
+                                showStatus('Authenticating with bot...', 'info');
+                                (async () => {
+                                    try {
+                                        const tokenResponse = await fetch('/api/copilot/token-exchange', {
+                                            method: 'POST',
+                                            credentials: 'include'
+                                        });
+                                        if (!tokenResponse.ok) {
+                                            console.warn('Token exchange initial response not OK:', tokenResponse.status);
+                                            if (tokenResponse.status === 403) {
+                                                const errorData = await tokenResponse.json();
+                                                if (errorData.error === 'consent_required' && errorData.consentUrl) {
+                                                    window.location.href = errorData.consentUrl;
+                                                    return;
+                                                }
+                                            }
+                                            throw new Error('Token exchange failed: ' + tokenResponse.status);
+                                        }
+                                        const tokenData = await tokenResponse.json();
+                                        console.log('Token obtained via', tokenData.method || 'exchange');
+                                        // Post tokenExchange invoke
+                                        await directLine.postActivity({
+                                            type: 'invoke',
+                                            name: 'signin/tokenExchange',
+                                            value: {
+                                                id: cardActivity.attachments[0]?.content?.tokenExchangeResource?.id || 'sso-token',
+                                                token: tokenData.access_token,
+                                                connectionName: 'default'
+                                            },
+                                            from: { id: '{{{userIdHash}}}', name: '{{{account.name}}}' }
+                                        }).toPromise?.()?.catch?.(()=>{}); // ignore adaptation differences
+                                        showStatus('Authentication successful', 'success');
+                                        setTimeout(()=>{ const el=document.getElementById('status-message'); if(el) el.style.display='none';},3000);
+                                    } catch (err) {
+                                        console.error('Middleware SSO exchange failed:', err);
+                                        showStatus('Authentication failed: ' + err.message, 'error');
+                                    }
+                                })();
+                            }
+                        }
+                    } catch (e) { console.warn('SSO middleware error', e); }
+                    return next(cardActivity);
+                };
+
+                // Patch store with middleware
+                const store = BotFramework.createStore({}, ({ dispatch }) => next => action => {
+                    if (action.type === 'DIRECT_LINE/CONNECT_FULFILLED') {
+                        console.log('Web Chat connected');
+                    } else if (action.type === 'DIRECT_LINE/CONNECT_REJECTED') {
+                        console.error('Web Chat connection rejected', action.payload);
+                        showStatus(`Connection error: ${action.payload.message}`, 'error');
+                    } else if (action.type === 'DIRECT_LINE/POST_ACTIVITY_REJECTED') {
+                        console.error('Failed to send message', action.payload);
+                        showStatus(`Failed to send message: ${action.payload.message}`, 'error');
+                    }
+                    return next(action);
+                }, ssoMiddleware);
+                
+                // Store already created above with middleware
+                // Define user BEFORE passing to renderWebChat
+                const user = {
+                    id: '{{{userIdHash}}}',
+                    name: '{{{account.name}}}'
+                };
+
+                // Render Web Chat
+                BotFramework.renderWebChat({
+                    directLine: directLine,
+                    userID: user.id,
+                    username: user.name,
+                    locale: 'en-US',
+                    store,
+                    styleOptions: {
+                        botAvatarInitials: 'Bot',
+                        userAvatarInitials: user.name ? user.name.charAt(0) : 'U',
+                        bubbleBackground: '#F2F2F2',
+                        bubbleFromUserBackground: '#0078D7',
+                        bubbleFromUserTextColor: 'white',
+                        hideSendBox: false,
+                        hideUploadButton: true
+                    }
+                }, document.getElementById('webchat'));
+                
+                console.log('Web Chat component initialized');
+                
+            } catch (error) {
+                console.error('Chat initialization error:', error);
+                showStatus(`Failed to initialize chat: ${error.message}`, 'error');
+                
+                // Retry logic for initialization
+                if (connectionAttempts < maxConnectionAttempts) {
+                    const retryDelay = Math.pow(2, connectionAttempts) * 1000; // Exponential backoff
+                    console.log(`Will retry in ${retryDelay}ms (attempt ${connectionAttempts} of ${maxConnectionAttempts})`);
+                    setTimeout(() => initializeChat(), retryDelay);
+                } else {
+                    showStatus(`Failed to connect after ${maxConnectionAttempts} attempts. Please try refreshing the page.`, 'error');
+                }
+            }
+        }
+        
+        // Start the chat initialization
+        window.addEventListener('load', () => {
+            showStatus('Connecting to bot...', 'info');
+            initializeChat();
+        });
+    </script>
+</body>
+</html>
