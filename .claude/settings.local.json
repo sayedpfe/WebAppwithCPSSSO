@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(node setup.js:*)",
+      "Bash(node:*)",
+      "Bash(npx kill-port:*)",
+      "Bash(npm run dev:*)"
+    ]
+  }
+}
